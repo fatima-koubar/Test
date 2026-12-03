@@ -1,9 +1,22 @@
-Hello, 
+chromium-common-156.0.8078.47-1.el9.x86_64
+chromium-156.0.8078.47-1.el9.x86_64
 
-Thank you for the precisions you gave us about cards statuses in the checkout. 
-We will change our implementation according to this explanation. 
+/usr/lib64/chromium-browser
+/usr/lib64/chromium-browser/chromium-browser.sh
+/usr/lib64/chromium-browser/chromium-browser
+/usr/lib/udev/hwdb.d/60-autosuspend-chromiumos.hwdb
+/usr/share/man/man1/chromium-browser.1.gz
+/usr/share/icons/hicolor/24x24/apps/chromium-browser.png
+/usr/share/icons/hicolor/64x64/apps/chromium-browser.png
+/usr/share/icons/hicolor/128x128/apps/chromium-browser.png
+/usr/share/icons/hicolor/48x48/apps/chromium-browser.png
+/usr/share/icons/hicolor/256x256/apps/chromium-browser.png
+/usr/share/applications/chromium-browser.desktop
+/usr/share/licenses/chromium
+/usr/share/gnome-control-center/default-apps/chromium-browser.xml
+/usr/share/appdata/chromium-browser.appdata.xml
+/usr/share/doc/chromium
+/usr/bin/chromium-browser
 
-In our current implementation we filter the cards having the statuses ACTIVE and EXPIRED, because other schemes like Mastercard return the status Expired instead of Active for expired cards. 
-Do you have any future plan to add the status Expired in the getSrcProfile() response ? 
-
-Regards, 
+chromium.x86_64         156.0.8078.47-1.el9     @EXTERNAL-EPEL                           
+chromium-common.x86_64  156.0.8078.47-1.el9     @EXTERNAL-EPEL   
