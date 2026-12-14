@@ -1,31 +1,41 @@
-import { test, expect } from '@playwright/test';
+test('Test 1 - Créer session', async ({ page, context }) => {
+  // ouvrir l'ancienne boutique de test
+  await page.goto('https://bad4-toolbox.cm-cic.fr/BoutiqueTest/');
 
-test('Payment flow avec deux nouveaux onglets', async ({ page, context }) => {
+  const architectureSelect = page.locator('#architecture');
+  await architectureSelect.click();
+  await architectureSelect.selectOption('recette');
 
-  // PAGE INITIALE
-  // Remplissage du formulaire...
+  // Sélectionner ---personnalisé---
+  const tpeSelect = page.locator('#TPESel');
+  await tpeSelect.click();
+  await tpeSelect.selectOption('-1');
 
-  // Ouverture du premier onglet
-  const [page2] = await Promise.all([
-    context.waitForEvent('page'),
-    page.getByRole('button', { name: 'Valider' }).click()
-  ]);
+  // Saisir les champs
+  await page.locator('#societe').fill('FCOCARD');
+  await page.locator('#TPE').fill('FCOCARD');
+  await page.locator('#MAC').fill('D6CCC88F205B9F000F59091A4115839FF44169P7');
+  await page.locator('#debug').fill('');
 
-  await page2.waitForLoadState('domcontentloaded');
+  // Click sur le bouton Valider
+  const newPagePromise = context.waitForEvent('page');
+  await page.getByRole('button', { name: 'Valider' }).click();
 
-  console.log('Premier onglet :', page2.url());
+  //boutique test apres validation (2eme page)
+  const newPage = await newPagePromise;
+  await newPage.waitForLoadState();
 
-  // Vérification de l'iframe
-  await expect(page2.locator('iframe')).toBeAttached();
+  await expect(newPage).toHaveURL('https://bad4-toolbox.cm-cic.fr/BoutiqueTest/form_stage2.php');
+  await expect(newPage.getByRole('button', { name: 'Generer (nouvelle fenetre)' })).toBeVisible();
 
-  // Clic sur Générer dans le premier onglet
-  const [page3] = await Promise.all([
-    page2.waitForEvent('popup'),
-    page2.getByRole('button', { name: 'Générer' }).click()
-  ]);
+  // Click sur Generer nouvelle fenetre
+  const newPaymentPagePromise = context.waitForEvent('page');
+  await newPage.getByRole('button', { name: 'Generer (nouvelle fenetre)' }).click();
 
-  await page3.waitForLoadState('domcontentloaded');
+  // Nouvelle page ouverte dans un nouvel onglet
+  const newPaymentPage = await newPaymentPagePromise;
+  await newPaymentPage.waitForLoadState();
 
-  console.log('Deuxième onglet :', page3.url());
-
-});
+  await expect(
+    newPaymentPage.getByRole('button', { name: 'Abandonner' }),
+  ).toBeVisible();
