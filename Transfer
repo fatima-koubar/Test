@@ -1,44 +1,12 @@
-'function submit_newwin(form)\n{\n  form.attr("target", "_blank");\n  form.trigger("submit");\n  form.attr("target", "result_iframe");\n}'
-
-
-console.log(
-  'Target avant clic :',
-  await newPage.locator('#form_data').getAttribute('target')
-);
-
-const popupPromise = newPage.waitForEvent('popup', {
-  timeout: 15000
+await newPage.locator('#form_data').evaluate(form => {
+  (window as any).__targetAtSubmit = form.getAttribute('target');
 });
 
 await newPage.getByRole('button', {
   name: 'Generer (nouvelle fenetre)'
 }).click();
 
-try {
-  const popup = await popupPromise;
-  console.log('POPUP URL :', popup.url());
-} catch (error) {
-  console.log('AUCUN POPUP DETECTE');
-}
-
 console.log(
-  'Target après clic :',
-  await newPage.locator('#form_data').getAttribute('target')
-);
-
-console.log(
-  'Nombre de pages :',
-  newPage.context().pages().length
-);
-
-
-
-
-const iframe = newPage.locator('iframe[name="result_iframe"]');
-
-console.log('Iframe présent :', await iframe.count());
-
-console.log(
-  'URL iframe :',
-  await iframe.getAttribute('src')
+  'Target au submit :',
+  await newPage.evaluate(() => (window as any).__targetAtSubmit)
 );
