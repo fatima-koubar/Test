@@ -1,1 +1,31 @@
-<button _ngcontent-ng-c2645040974="" id="submit-button" color="primary" mat-raised-button="" type="submit" class="w-fit-content mdc-button mdc-button--raised mat-mdc-raised-button mat-primary mat-mdc-button-base"><span class="mat-mdc-button-persistent-ripple mdc-button__ripple"></span><span class="mdc-button__label">Confirmation</span><span class="mat-mdc-focus-indicator"></span><span class="mat-mdc-button-touch-target"></span><span class="mat-mdc-button-ripple"></span></button>
+import { test, expect } from '@playwright/test';
+
+test('Payment flow avec deux nouveaux onglets', async ({ page, context }) => {
+
+  // PAGE INITIALE
+  // Remplissage du formulaire...
+
+  // Ouverture du premier onglet
+  const [page2] = await Promise.all([
+    context.waitForEvent('page'),
+    page.getByRole('button', { name: 'Valider' }).click()
+  ]);
+
+  await page2.waitForLoadState('domcontentloaded');
+
+  console.log('Premier onglet :', page2.url());
+
+  // Vérification de l'iframe
+  await expect(page2.locator('iframe')).toBeAttached();
+
+  // Clic sur Générer dans le premier onglet
+  const [page3] = await Promise.all([
+    page2.waitForEvent('popup'),
+    page2.getByRole('button', { name: 'Générer' }).click()
+  ]);
+
+  await page3.waitForLoadState('domcontentloaded');
+
+  console.log('Deuxième onglet :', page3.url());
+
+});
