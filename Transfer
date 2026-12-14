@@ -1,12 +1,8 @@
-await newPage.locator('#form_data').evaluate(form => {
-  (window as any).__targetAtSubmit = form.getAttribute('target');
-});
-
-await newPage.getByRole('button', {
-  name: 'Generer (nouvelle fenetre)'
-}).click();
-
 console.log(
-  'Target au submit :',
-  await newPage.evaluate(() => (window as any).__targetAtSubmit)
+  await newPage.locator('#form_data').evaluate(form => ({
+    target: form.getAttribute('target'),
+    action: form.getAttribute('action'),
+    method: form.getAttribute('method'),
+    html: form.outerHTML.substring(0, 1000)
+  }))
 );
