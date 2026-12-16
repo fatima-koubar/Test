@@ -1,54 +1,34 @@
-import { expect, test } from '@playwright/test';
 
-test('Test 1 - Créer session', async ({ page, context }) => {
-  // ouvrir l'ancienne boutique de test
-  await page.goto('https://bad4-toolbox.cm-cic.fr/BoutiqueTest/');
-
-  // remplir les infos du formulaire (DEV)
-  const architectureSelect = page.locator('#architecture');
-  await architectureSelect.click();
-  await architectureSelect.selectOption('Developpement (VM)');
-
-  // Sélectionner ---personnalisé---
-  const tpeSelect = page.locator('#TPESel');
-  await tpeSelect.click();
-  await tpeSelect.selectOption('-1');
-
-  // Saisir les champs
-  await page.locator('#societe').fill('FCOSITE');
-  await page.locator('#TPE').fill('FCOCARD');
-  await page.locator('#MAC').fill('CCF222DB5F620436048EE6B56E1BE662C62C4099');
-  await page.locator('#debug').fill('');
-
-  // Click sur le bouton Valider
-  const newPagePromise = context.waitForEvent('page');
-  await page.getByRole('button', { name: 'Valider' }).click();
-
-  // Boutique test apres validation (2eme page)
-  const newPage = await newPagePromise;
-  await newPage.waitForLoadState('domcontentloaded');
-
-  await expect(newPage).toHaveURL('https://bad4-toolbox.cm-cic.fr/BoutiqueTest/form_stage2.php');
-  await expect(newPage.getByRole('button', { name: 'Generer (nouvelle fenetre)' })).toBeVisible();
-
-  // Click sur Generer nouvelle fenetre
-  const newPaymentPagePromise = context.waitForEvent('page');
-  await newPage.getByRole('button', { name: 'Generer (nouvelle fenetre)' }).click();
-
-  // Attendre quelques secondes pour observer
-  await newPage.waitForTimeout(2000);
-
-  // Nouvelle page ouverte dans un nouvel onglet
-  const newPaymentPage = await newPaymentPagePromise;
-  await newPaymentPage.waitForLoadState('domcontentloaded');
-
-  await expect(newPaymentPage.getByRole('button', { name: 'Abandonner' })).toBeVisible();
-
-  console.log(await newPaymentPage.locator('body').innerText());
-});
-
-test('Test 2 - Manual card sandbox - Accepted payment - 3DS not supported', async ({ page }) => {
-  console.log(await page.locator('body').innerText());
-});
+effectiveSelectedBrand()
+{
+  "brand": "CB",
+  "image": "brands/cb.svg",
+  "image_3DS": "cb_3DS.png",
+  "name": "CB",
+  "scheme": "CB"
+}
 
 
+
+ctpCard()
+{
+  "pan": "**** 4578",
+  "status": "ACTIVE",
+  "name": "MasterCard Test Bank",
+  "description": "mastercard",
+  "artUri": "https://sbx.assets.mastercard.com/card-art/combined-image-asset/bde9ad2c-696e-4dee-97eb-984af8eefc93.png",
+  "features": [],
+  "expirationMonth": "12",
+  "expirationYear": "2028",
+  "countryCode": "US",
+  "lastUsedDate": "2026-09-29T12:44:38.306Z",
+  "type": "CREDIT",
+  "brands": {
+    "MASTERCARD": "123",
+    "CB": "456"
+  },
+  "artUriBrands": {
+    "MASTERCARD": "https://mc.png",
+    "CB": "https://cb.png"
+  }
+}
