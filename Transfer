@@ -1,34 +1,30 @@
+const { id, name, origin, paymentAccountReference, artUri, ...rest } = sdkCard;
+        const brands = {
+          [origin]: id,
+        };
+        const artUriBrands = {
+          [origin]: artUri,
+        };
 
-effectiveSelectedBrand()
-{
-  "brand": "CB",
-  "image": "brands/cb.svg",
-  "image_3DS": "cb_3DS.png",
-  "name": "CB",
-  "scheme": "CB"
-}
+        const cardNames = {
+          [origin]: name,
+        };
 
+        this.getCoBrandedCards(sdkCard, validCards).forEach(
+          (card) => (brands[card.origin] = card.id),
+        );
 
+        this.getCoBrandedCards(sdkCard, validCards).forEach(
+          (card) => (artUriBrands[card.origin] = card.artUri),
+        );
 
-ctpCard()
-{
-  "pan": "**** 4578",
-  "status": "ACTIVE",
-  "name": "MasterCard Test Bank",
-  "description": "mastercard",
-  "artUri": "https://sbx.assets.mastercard.com/card-art/combined-image-asset/bde9ad2c-696e-4dee-97eb-984af8eefc93.png",
-  "features": [],
-  "expirationMonth": "12",
-  "expirationYear": "2028",
-  "countryCode": "US",
-  "lastUsedDate": "2026-09-29T12:44:38.306Z",
-  "type": "CREDIT",
-  "brands": {
-    "MASTERCARD": "123",
-    "CB": "456"
-  },
-  "artUriBrands": {
-    "MASTERCARD": "https://mc.png",
-    "CB": "https://cb.png"
-  }
-}
+        this.getCoBrandedCards(sdkCard, validCards).forEach(
+          (card) => (cardNames[card.origin] = card.name),
+        );
+
+        acc.push({
+          ...rest,
+          brands,
+          artUriBrands,
+          cardNames,
+        });
