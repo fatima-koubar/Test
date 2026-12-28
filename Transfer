@@ -1,40 +1,71 @@
-import { expect, test } from '@playwright/test';
+import { createHmac, randomUUID } from 'node:crypto';
 
-import { createPaymentSession } from '../helpers/create-payment-session.helper';
-import { createApiPaymentSession } from '../helpers/create-api-payment-session.helper';
+export function generateReference(): string {
+  return randomUUID();
+}
 
-import { cardMock } from '../mocks/card.mock';
+export function generateApiDate(): string {
+  const now = new Date();
 
-const sessionCreators = [
-  {
-    name: 'Formulaire Monetico',
-    createSession: createPaymentSession,
-  },
-  {
-    name: 'Payment Session API',
-    createSession: createApiPaymentSession,
-  },
-];
+  const pad = (value: number) => String(value).padStart(2, '0');
 
-for (const session of sessionCreators) {
-  test.describe(`Vérifications communes - ${session.name}`, () => {
+  return (
+    `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}` +
+    `T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`
+  );
+}
 
-    test('Vérifier la présence du bouton Abandonner', async ({
-      request,
-      page,
-    }) => {
+export function generateFormDate(): string {
+  const now = new Date();
 
-      // Création de la session
-      const sessionUrl = await session.createSession(request, cardMock);
+  const pad = (value: number) => String(value).padStart(2, '0');
 
-      // Ouverture de la page de paiement
-      await page.goto(sessionUrl);
+  return (
+    `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}:` +
+    `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`
+  );
+}
 
-      // Vérification du bouton Abandonner
-      await expect(
-        page.getByRole('button', { name: /abandonner/i })
-      ).toBeVisible();
-    });
+export function calculateAmount(amount: string) {
+  const amountValue = amount.substring(0, amount.length - 3);
 
-  });
+  return {
+    value: amountValue.replace('.', ''),
+    currency: amount.slice(-3),
+    exponent: amountValue.length - 1 - amountValue.indexOf('.'),
+  };
+}
+
+function getMacKeyBytes(macKey: string): Buffer {
+  const normalizedKey = macKey.replace('P', '9');
+
+  if (!/^(?:[0-9a-fA-F]{2})+$/.test(normalizedKey)) {
+    throw new Error('La clé MAC doit être une chaîne hexadécimale valide.');
+  }
+
+  return Buffer.from(normalizedKey, 'hex');
+}
+
+// MAC pour la création de session par API
+export function generateApiMac(body: string, macKey: string): string {
+  return createHmac('sha1', getMacKeyBytes(macKey))
+    .update(body, 'utf8')
+    .digest('hex')
+    .toUpperCase();
+}
+
+// MAC pour la création de session par formulaire
+export function generateFormMac(
+  formData: Record<string, string>,
+  macKey: string,
+): string {
+  const stringToHash = Object.keys(formData)
+    .sort()
+    .map((key) => `${key}=${formData[key]}`)
+    .join('*');
+
+  return createHmac('sha1', getMacKeyBytes(macKey))
+    .update(stringToHash, 'utf8')
+    .digest('hex')
+    .toUpperCase();
 }
