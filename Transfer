@@ -1,56 +1,18 @@
-import { APIRequestContext, expect } from '@playwright/test';
-import { createHmac } from 'crypto';
-import { generateFormDate, generateReference } from './payment-data.helper';
-import { PaymentConfig } from './payment-config.type';
+import { expect, test } from '@playwright/test';
+import { createPaymentSession } from '../helpers/create-payment-session.helper';
+import { cardMock } from '../mocks/card.mock';
 
-export async function createPaymentSession(
-  request: APIRequestContext,
-  config: PaymentConfig
-): Promise<string> {
+test('Vérifier le titre de la page de paiement par carte', async ({
+  request,
+  page,
+}) => {
 
-  const urlApi = 'https://dev-p.monetico-services.com/test';
+  // 1. Création de la session avec le mock de la carte
+  const sessionUrl = await createPaymentSession(request, cardMock);
 
-  const formData: Record<string, string> = {
-    TPE: config.TPE,
-    societe: config.societe,
-    lgue: config.lgue,
-    reference: generateReference(),
-    montant: config.montant,
-    mail: config.mail,
-    version: config.version,
-    date: generateFormDate(),
-    contexte_commande: config.contexte_commande,
-  };
+  // 2. Ouverture de la page de paiement
+  await page.goto(sessionUrl);
 
-  // Calcul du MAC
-  const keys = Object.keys(formData).sort();
-  const stringToHash = keys
-    .map((key) => `${key}=${formData[key]}`)
-    .join('*');
-
-  const keyBytes = Buffer.from(config.MAC.replace('P', '9'), 'hex');
-
-  const mac = createHmac('sha1', new Uint8Array(keyBytes))
-    .update(stringToHash, 'utf8')
-    .digest('hex')
-    .toUpperCase();
-
-  formData['MAC'] = mac;
-
-  // Création de la session
-  const response = await request.post(`${urlApi}/paiement.cgi`, {
-    form: formData,
-  });
-
-  expect(response.ok(), `Erreur HTTP : ${response.status()}`).toBeTruthy();
-
-  const html = await response.text();
-
-  const sessionMatch = html.match(/payment-page\/payment-session\/([^'"]+)/);
-
-  expect(sessionMatch, 'URL de session introuvable').not.toBeNull();
-
-  const sessionPath = sessionMatch![0];
-
-  return new URL(sessionPath, `${urlApi}/`).toString();
-}
+  // 3. Vérification du titre
+  await expect(page).toHaveTitle(/paiement par carte/i);
+});
