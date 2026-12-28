@@ -9,7 +9,7 @@ test('Créer une session de paiement', async ({ request, page }) => {
   const VERSION = '3.0';
   const LANGUAGE = 'FR';
   const PAYMENTSETTINGS = 'FCOSITE';
-  const MAC_KEY = 'CCF222DB5F620436048EE6B56E1BE662C62C4099';
+  const MAC_KEY = 'xxx';
   const AMOUNT = '20.00EUR';
 
   // 2. Génération de la référence et de la date
@@ -44,7 +44,7 @@ test('Créer une session de paiement', async ({ request, page }) => {
         "date": "${DATE}",
         "comment": "texte",
         "customer": {
-            "mail": "eidpemcomm@e-i.com",
+            "mail": "fatima.koubar@externe.e-i.com",
             "ip_address": "10.98.135.1"
         },
         "billing": {
