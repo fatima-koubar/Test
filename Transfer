@@ -1,37 +1,34 @@
-J'ai ce fichier de creation de session, je veux mettre MAC, TPE, societe, lgue, montant, mail, version et context_commande dans un fichier mock et les utiliser ensuite dans ce fichier 
-
-import { expect, test } from '@playwright/test';
+import { APIRequestContext, expect } from '@playwright/test';
 import { createHmac } from 'crypto';
-import { generateFormDate, generateReference } from '../helpers/payment-data.helper';
+import { generateFormDate, generateReference } from './payment-data.helper';
+import { PaymentConfig } from './payment-config.type';
 
-test('Créer et ouvrir une session de paiement', async ({ request, page }) => {
-  // Récupération des variables d'environnement
+export async function createPaymentSession(
+  request: APIRequestContext,
+  config: PaymentConfig
+): Promise<string> {
+
   const urlApi = 'https://dev-p.monetico-services.com/test';
-  const MAC = 'xxxx';
-
-  // Génération de la référence et de la date
-  const reference = generateReference();
-  const date = generateFormDate();
 
   const formData: Record<string, string> = {
-    TPE: 'FCOCARD',
-    societe: 'FCOSITE',
-    lgue: 'FR',
-    reference: reference,
-    montant: '20.00EUR',
-    mail: 'fatima.koubar@externe.e-i.com',
-    version: '3.0',
-    date: date,
-    contexte_commande:
-      'abcd',
+    TPE: config.TPE,
+    societe: config.societe,
+    lgue: config.lgue,
+    reference: generateReference(),
+    montant: config.montant,
+    mail: config.mail,
+    version: config.version,
+    date: generateFormDate(),
+    contexte_commande: config.contexte_commande,
   };
 
-  // Construction de la chaîne à hasher
-  const keys = Object.keys(formData).sort();
-  const stringToHash = keys.map((key) => `${key}=${formData[key]}`).join('*');
-
   // Calcul du MAC
-  const keyBytes = Buffer.from(MAC.replace('P', '9'), 'hex');
+  const keys = Object.keys(formData).sort();
+  const stringToHash = keys
+    .map((key) => `${key}=${formData[key]}`)
+    .join('*');
+
+  const keyBytes = Buffer.from(config.MAC.replace('P', '9'), 'hex');
 
   const mac = createHmac('sha1', new Uint8Array(keyBytes))
     .update(stringToHash, 'utf8')
@@ -40,30 +37,20 @@ test('Créer et ouvrir une session de paiement', async ({ request, page }) => {
 
   formData['MAC'] = mac;
 
-  // Envoi du formulaire en POST
+  // Création de la session
   const response = await request.post(`${urlApi}/paiement.cgi`, {
     form: formData,
   });
 
   expect(response.ok(), `Erreur HTTP : ${response.status()}`).toBeTruthy();
 
-  // Récupération de la réponse HTML
   const html = await response.text();
 
-  // Extraction de l'URL de la session
   const sessionMatch = html.match(/payment-page\/payment-session\/([^'"]+)/);
 
-  expect(sessionMatch, 'URL de session introuvable dans la réponse HTML').not.toBeNull();
+  expect(sessionMatch, 'URL de session introuvable').not.toBeNull();
 
   const sessionPath = sessionMatch![0];
 
-  const sessionUrl = new URL(sessionPath, `${urlApi}/`).toString();
-
-  console.log('Session URL:', sessionUrl);
-
-  // Ouverture de la page de paiement
-  await page.goto(sessionUrl);
-
-  // Vérification de l'ouverture
-  await expect(page).toHaveURL(/payment-session/);
-});
+  return new URL(sessionPath, `${urlApi}/`).toString();
+}
