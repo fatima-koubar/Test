@@ -1,96 +1,40 @@
-import { APIRequestContext, expect } from '@playwright/test';
-import { createHmac } from 'node:crypto';
-import { generateApiDate, generateReference } from './payment-data.helper';
-import { PaymentConfig } from './payment-config.type';
+import { expect, test } from '@playwright/test';
 
-export async function createApiPaymentSession(
-  request: APIRequestContext,
-  config: PaymentConfig
-): Promise<string> {
+import { createPaymentSession } from '../helpers/create-payment-session.helper';
+import { createApiPaymentSession } from '../helpers/create-api-payment-session.helper';
 
-  const REF = generateReference();
-  const DATE = generateApiDate();
+import { cardMock } from '../mocks/card.mock';
 
-  // Calcul du montant
-  const amountValue = config.montant.substring(0, config.montant.length - 3);
-  const amountExponent = amountValue.length - 1 - amountValue.indexOf('.');
-  const amountCurrency = config.montant.slice(-3);
+const sessionCreators = [
+  {
+    name: 'Formulaire Monetico',
+    createSession: createPaymentSession,
+  },
+  {
+    name: 'Payment Session API',
+    createSession: createApiPaymentSession,
+  },
+];
 
-  const AMOUNT_VALUE = amountValue.replace('.', '');
-  const AMOUNT_CURRENCY = amountCurrency;
-  const AMOUNT_EXPONENT = amountExponent;
+for (const session of sessionCreators) {
+  test.describe(`Vérifications communes - ${session.name}`, () => {
 
-  // Construction du body
-  const body = JSON.stringify({
-    merchant_configuration: {
-      point_of_sale: config.POS,
-      version: config.version,
-      language: config.lgue,
-      configuration: config.PAYMENTSETTINGS,
-      ergonomy_settings: {
-        redirection_url_for_successful_payment:
-          'https://bad4-toolbox.cm-cic.fr/BoutiqueTest/ok.php',
-        redirection_url_for_failed_payment:
-          'https://bad4-toolbox.cm-cic.fr/BoutiqueTest/ko.php',
-        redirection_url_for_pending_payment:
-          'https://bad4-toolbox.cm-cic.fr/BoutiqueTest/pending.php',
-        redirection_url_for_cancel_payment:
-          'https://bad4-toolbox.cm-cic.fr/BoutiqueTest/meh.php',
-        integration_type: 'payment_page',
-      },
-    },
-    order: {
-      date: DATE,
-      comment: 'texte',
-      customer: {
-        mail: config.mail,
-        ip_address: '10.98.135.1',
-      },
-      billing: {
-        address_line1: '25 rue La Fayette',
-        city: 'Paris',
-        postal_code: '75010',
-        country: 'FR',
-        mobile_phone: '+33-688735127',
-      },
-      reference: REF,
-      amount: {
-        value: Number(AMOUNT_VALUE),
-        currency: AMOUNT_CURRENCY,
-        exponent: AMOUNT_EXPONENT,
-      },
-    },
+    test('Vérifier la présence du bouton Abandonner', async ({
+      request,
+      page,
+    }) => {
+
+      // Création de la session
+      const sessionUrl = await session.createSession(request, cardMock);
+
+      // Ouverture de la page de paiement
+      await page.goto(sessionUrl);
+
+      // Vérification du bouton Abandonner
+      await expect(
+        page.getByRole('button', { name: /abandonner/i })
+      ).toBeVisible();
+    });
+
   });
-
-  // Calcul du MAC
-  const macKey = config.MAC_KEY.replace('P', '9');
-
-  const keyBytes = Uint8Array.from(
-    macKey.match(/.{1,2}/g)!.map((byte) => parseInt(byte, 16))
-  );
-
-  const MAC = createHmac('sha1', keyBytes)
-    .update(body, 'utf8')
-    .digest('hex')
-    .toUpperCase();
-
-  // Création de la session
-  const response = await request.post(config.SESSION_URL, {
-    headers: {
-      'Content-Type': 'application/json',
-      MAC,
-    },
-    data: body,
-  });
-
-  expect(
-    response.ok(),
-    `Erreur HTTP : ${response.status()} - ${await response.text()}`
-  ).toBeTruthy();
-
-  const result = await response.json();
-
-  expect(result.next_step?.url, 'URL de paiement introuvable').toBeTruthy();
-
-  return result.next_step.url;
 }
