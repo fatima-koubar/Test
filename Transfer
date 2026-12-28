@@ -1,63 +1,113 @@
-const uuid = require('uuid');
-const reference = uuid.v4();
-pm.environment.set("REF", reference);
-const moment = require('moment');
-const date = moment().format('DD/MM/YYYY:HH:mm:ss');
-pm.environment.set("DATE", date);
-pm.environment.set("MAC",getMac());
-const amount = pm.environment.get("AMOUNT");
-let amountValue = amount.substring(0,amount.length - 3);
-let amountExponent = amountValue.indexOf(".");
-amountExponent = amountValue.length - 1 - amountExponent;
-const amountCurrency = amount.slice(-3);
-pm.environment.set("AMOUNT_VALUE", amountValue.replace(".",""));
-pm.environment.set("AMOUNT_CURRENCY", amountCurrency);
-pm.environment.set("AMOUNT_EXPONENT", amountExponent);
-function getMac()
-{
-    const stringToHash = getStringToHash();
-    return CryptoJS.HmacSHA1(stringToHash, CryptoJS.enc.Hex.parse(pm.environment.get('MAC_KEY').replace("P", '9'))).toString().toUpperCase();
-}
 
-function getStringToHash()
-{
-    var datas = {};
-    pm.request.body.urlencoded.each(elem => {
-        datas[elem.key] = getValue(elem.value);
-    });
-    delete datas["MAC"];
-    var keys = Object.keys(datas);
-    keys.sort();
-    let stringToHash = "";
-    for (const [i,key] of keys.entries())
+import { test, expect } from '@playwright/test';
+import { createHmac } from 'crypto';
+import { v4 as uuidv4 } from 'uuid';
+
+test('Créer et ouvrir une session de paiement', async ({ request, page }) => {
+
+  // 1. Récupération des variables d'environnement
+  const urlApi = process.env.URL_API!;
+  const macKey = process.env.MAC_KEY!;
+  const amount = process.env.AMOUNT!;
+
+  // 2. Génération de la référence et de la date
+  const reference = uuidv4();
+
+  const now = new Date();
+
+  const date =
+    `${String(now.getDate()).padStart(2, '0')}/` +
+    `${String(now.getMonth() + 1).padStart(2, '0')}/` +
+    `${now.getFullYear()}:` +
+    `${String(now.getHours()).padStart(2, '0')}:` +
+    `${String(now.getMinutes()).padStart(2, '0')}:` +
+    `${String(now.getSeconds()).padStart(2, '0')}`;
+
+  // 3. Construction des paramètres du formulaire
+  const amountValue = amount.substring(0, amount.length - 3);
+  const amountExponent = amountValue.length - 1 - amountValue.indexOf('.');
+  const amountCurrency = amount.slice(-3);
+
+  const formData: Record<string, string> = {
+    REF: reference,
+    DATE: date,
+
+    // Paramètres AMOUNT : adapte selon ton formulaire
+    AMOUNT: amount,
+    AMOUNT_VALUE: amountValue.replace('.', ''),
+    AMOUNT_CURRENCY: amountCurrency,
+    AMOUNT_EXPONENT: String(amountExponent),
+
+    // AJOUTE ICI TES AUTRES PARAMÈTRES
+    // Exemple :
+    // TPE: '...',
+    // VERSION: '...',
+    // SOCIETE: '...',
+  };
+
+  // 4. Construction de la chaîne à hasher
+  const keys = Object.keys(formData).sort();
+
+  const stringToHash = keys
+    .map(key => `${key}=${formData[key]}`)
+    .join('*');
+
+  console.log('String to hash:', stringToHash);
+
+  // 5. Calcul du MAC
+  const keyBytes = Buffer.from(
+    macKey.replace('P', '9'),
+    'hex'
+  );
+
+  const mac = createHmac('sha1', keyBytes)
+    .update(stringToHash, 'utf8')
+    .digest('hex')
+    .toUpperCase();
+
+  formData.MAC = mac;
+
+  console.log('Reference:', reference);
+  console.log('Date:', date);
+  console.log('MAC:', mac);
+
+  // 6. Envoi du formulaire en POST
+  const response = await request.post(
+    `${urlApi}/paiement.cgi`,
     {
-
-        stringToHash += key + "=" + datas[key]; 
-        if (i !== keys.length - 1)
-        {
-            stringToHash += "*";
-        }
+      form: formData
     }
-    return stringToHash;
-}
-function getValue(variable)
-{
-    return pm.environment.get(variable.replace("{{","").replace("}}",""));
-}
+  );
 
-et la reponse du post: 
-<!doctype html>
-<html lang="fr">
+  expect(
+    response.ok(),
+    `Erreur HTTP : ${response.status()}`
+  ).toBeTruthy();
 
-<head></head>
+  // 7. Récupération de la réponse HTML
+  const html = await response.text();
 
-<body>
-    <script>
-        let url = window.location.origin + window.location.pathname;
-        url = url.replace(/(?<!:)\/+/g,'/');
-        url = url.replace('paiement.cgi','payment-page/payment-session/5ea68d8f%2D63ce%2D4a85%2Dbacf%2D1b1d06ff956f');
-        window.location.href = url; 
-    </script>
-</body>
+  console.log('Réponse HTML:', html);
 
-</html>
+  // 8. Extraction de l'URL de la session
+  const sessionMatch = html.match(
+    /payment-page\/payment-session\/([^'"]+)/
+  );
+
+  expect(sessionMatch, 'URL de session introuvable dans la réponse HTML').not.toBeNull();
+
+  const sessionPath = sessionMatch![0];
+
+  const sessionUrl = new URL(sessionPath, `${urlApi}/`).toString();
+
+  console.log('Session URL:', sessionUrl);
+
+  // 9. Ouverture de la page de paiement
+  await page.goto(sessionUrl);
+
+  // 10. Vérification de l'ouverture
+  await expect(page).toHaveURL(/payment-session/);
+
+  console.log('Session de paiement ouverte avec succès !');
+
+});
