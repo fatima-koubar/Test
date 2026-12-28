@@ -1,90 +1,96 @@
-import { expect, test } from '@playwright/test';
+import { APIRequestContext, expect } from '@playwright/test';
 import { createHmac } from 'node:crypto';
-import { generateApiDate, generateReference } from '../helpers/payment-data.helper';
+import { generateApiDate, generateReference } from './payment-data.helper';
+import { PaymentConfig } from './payment-config.type';
 
-test('Créer une session de paiement', async ({ request, page }) => {
-  // 1. Récupération des variables d'environnement
-  const SESSION_URL = 'https://dev-payment-api.e-i.com//test/payment-session-api/payment-session';
-  const POS = 'FCOCARD';
-  const VERSION = '3.0';
-  const LANGUAGE = 'FR';
-  const PAYMENTSETTINGS = 'FCOSITE';
-  const MAC_KEY = 'xxx';
-  const AMOUNT = '20.00EUR';
+export async function createApiPaymentSession(
+  request: APIRequestContext,
+  config: PaymentConfig
+): Promise<string> {
 
-  // 2. Génération de la référence et de la date
   const REF = generateReference();
   const DATE = generateApiDate();
 
-  // 3. Calcul du montant (même logique que Postman)
-  const amountValue = AMOUNT.substring(0, AMOUNT.length - 3);
+  // Calcul du montant
+  const amountValue = config.montant.substring(0, config.montant.length - 3);
   const amountExponent = amountValue.length - 1 - amountValue.indexOf('.');
-  const amountCurrency = AMOUNT.slice(-3);
+  const amountCurrency = config.montant.slice(-3);
 
   const AMOUNT_VALUE = amountValue.replace('.', '');
   const AMOUNT_CURRENCY = amountCurrency;
   const AMOUNT_EXPONENT = amountExponent;
 
-  // 4. Construction du body
-  const body = `{
-    "merchant_configuration": {
-        "point_of_sale": "${POS}",
-        "version": "${VERSION}",
-        "language": "${LANGUAGE}",
-        "configuration": "${PAYMENTSETTINGS}",
-        "ergonomy_settings": {
-            "redirection_url_for_successful_payment": "https://bad4-toolbox.cm-cic.fr/BoutiqueTest/ok.php",
-            "redirection_url_for_failed_payment": "https://bad4-toolbox.cm-cic.fr/BoutiqueTest/ko.php",
-            "redirection_url_for_pending_payment": "https://bad4-toolbox.cm-cic.fr/BoutiqueTest/pending.php",
-            "redirection_url_for_cancel_payment": "https://bad4-toolbox.cm-cic.fr/BoutiqueTest/meh.php",
-            "integration_type": "payment_page"
-        }
+  // Construction du body
+  const body = JSON.stringify({
+    merchant_configuration: {
+      point_of_sale: config.POS,
+      version: config.version,
+      language: config.lgue,
+      configuration: config.PAYMENTSETTINGS,
+      ergonomy_settings: {
+        redirection_url_for_successful_payment:
+          'https://bad4-toolbox.cm-cic.fr/BoutiqueTest/ok.php',
+        redirection_url_for_failed_payment:
+          'https://bad4-toolbox.cm-cic.fr/BoutiqueTest/ko.php',
+        redirection_url_for_pending_payment:
+          'https://bad4-toolbox.cm-cic.fr/BoutiqueTest/pending.php',
+        redirection_url_for_cancel_payment:
+          'https://bad4-toolbox.cm-cic.fr/BoutiqueTest/meh.php',
+        integration_type: 'payment_page',
+      },
     },
-    "order": {
-        "date": "${DATE}",
-        "comment": "texte",
-        "customer": {
-            "mail": "fatima.koubar@externe.e-i.com",
-            "ip_address": "10.98.135.1"
-        },
-        "billing": {
-            "address_line1": "25 rue La Fayette",
-            "city": "Paris",
-            "postal_code": "75010",
-            "country": "FR",
-            "mobile_phone": "+33-688735127"
-        },
-        "reference": "${REF}",
-        "amount": {
-            "value": ${AMOUNT_VALUE},
-            "currency": "${AMOUNT_CURRENCY}",
-            "exponent": ${AMOUNT_EXPONENT}
-        }
-    }
-}`;
+    order: {
+      date: DATE,
+      comment: 'texte',
+      customer: {
+        mail: config.mail,
+        ip_address: '10.98.135.1',
+      },
+      billing: {
+        address_line1: '25 rue La Fayette',
+        city: 'Paris',
+        postal_code: '75010',
+        country: 'FR',
+        mobile_phone: '+33-688735127',
+      },
+      reference: REF,
+      amount: {
+        value: Number(AMOUNT_VALUE),
+        currency: AMOUNT_CURRENCY,
+        exponent: AMOUNT_EXPONENT,
+      },
+    },
+  });
 
-  // 5. Calcul du MAC
-  const macKey = MAC_KEY.replace('P', '9');
+  // Calcul du MAC
+  const macKey = config.MAC_KEY.replace('P', '9');
 
-  const keyBytes = Uint8Array.from(macKey.match(/.{1,2}/g)!.map((byte) => parseInt(byte, 16)));
+  const keyBytes = Uint8Array.from(
+    macKey.match(/.{1,2}/g)!.map((byte) => parseInt(byte, 16))
+  );
 
-  const MAC = createHmac('sha1', keyBytes).update(body, 'utf8').digest('hex').toUpperCase();
+  const MAC = createHmac('sha1', keyBytes)
+    .update(body, 'utf8')
+    .digest('hex')
+    .toUpperCase();
 
-  // 6. Création de la session
-  const response = await request.post(SESSION_URL, {
+  // Création de la session
+  const response = await request.post(config.SESSION_URL, {
     headers: {
       'Content-Type': 'application/json',
-      'MAC': MAC,
+      MAC,
     },
     data: body,
   });
 
-  expect(response.ok()).toBeTruthy();
+  expect(
+    response.ok(),
+    `Erreur HTTP : ${response.status()} - ${await response.text()}`
+  ).toBeTruthy();
 
   const result = await response.json();
 
-  console.log('Session créée:', result);
+  expect(result.next_step?.url, 'URL de paiement introuvable').toBeTruthy();
 
-  // 7. Ouverture de la page de paiement
-  await page.goto(result.next_step.url);
-});
+  return result.next_step.url;
+}
