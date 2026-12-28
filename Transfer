@@ -1,10 +1,44 @@
-voilà le body:
-{
-    "merchant_configuration" : {
-        "point_of_sale" : "{{POS}}",
-        "version" : "{{VERSION}}",
-        "language" : "{{LANGUAGE}}",
-        "configuration" : "{{PAYMENTSETTINGS}}",
+
+import { test, expect } from '@playwright/test';
+import { createHmac, randomUUID } from 'node:crypto';
+
+test('Créer une session de paiement', async ({ request, page }) => {
+
+  // 1. Récupération des variables d'environnement
+  const POS = process.env.POS!;
+  const VERSION = process.env.VERSION!;
+  const LANGUAGE = process.env.LANGUAGE!;
+  const PAYMENTSETTINGS = process.env.PAYMENTSETTINGS!;
+  const MAC_KEY = process.env.MAC_KEY!;
+  const AMOUNT = process.env.AMOUNT!;
+
+  // 2. Génération de la référence et de la date
+  const REF = randomUUID();
+
+  const now = new Date();
+  const pad = (value: number) => String(value).padStart(2, '0');
+
+  const DATE =
+    `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}` +
+    `T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+
+  // 3. Calcul du montant (même logique que Postman)
+  const amountValue = AMOUNT.substring(0, AMOUNT.length - 3);
+  const amountExponent =
+    amountValue.length - 1 - amountValue.indexOf('.');
+  const amountCurrency = AMOUNT.slice(-3);
+
+  const AMOUNT_VALUE = amountValue.replace('.', '');
+  const AMOUNT_CURRENCY = amountCurrency;
+  const AMOUNT_EXPONENT = amountExponent;
+
+  // 4. Construction du body
+  const body = `{
+    "merchant_configuration": {
+        "point_of_sale": "${POS}",
+        "version": "${VERSION}",
+        "language": "${LANGUAGE}",
+        "configuration": "${PAYMENTSETTINGS}",
         "ergonomy_settings": {
             "redirection_url_for_successful_payment": "https://bad4-toolbox.cm-cic.fr/BoutiqueTest/ok.php",
             "redirection_url_for_failed_payment": "https://bad4-toolbox.cm-cic.fr/BoutiqueTest/ko.php",
@@ -13,48 +47,64 @@ voilà le body:
             "integration_type": "payment_page"
         }
     },
-    "order" : {
-        "date" : "{{DATE}}",
+    "order": {
+        "date": "${DATE}",
         "comment": "texte",
-        "customer" : {
-            "mail":"eidpemcomm@e-i.com",
-            "ip_address" : "10.98.135.1"
-         },
+        "customer": {
+            "mail": "eidpemcomm@e-i.com",
+            "ip_address": "10.98.135.1"
+        },
         "billing": {
             "address_line1": "25 rue La Fayette",
             "city": "Paris",
             "postal_code": "75010",
             "country": "FR",
-            "mobile_phone" : "+33-688735127"
+            "mobile_phone": "+33-688735127"
         },
-        "reference": "{{REF}}",
-        "amount" : {
-            "value" : {{AMOUNT_VALUE}},
-            "currency" : "{{AMOUNT_CURRENCY}}",
-            "exponent" : {{AMOUNT_EXPONENT}}
+        "reference": "${REF}",
+        "amount": {
+            "value": ${AMOUNT_VALUE},
+            "currency": "${AMOUNT_CURRENCY}",
+            "exponent": ${AMOUNT_EXPONENT}
         }
     }
-}
+}`;
 
+  // 5. Calcul du MAC
+  const macKey = MAC_KEY.replace('P', '9');
 
-voila la fonction de calcul du mac (dans scripts): 
-function compute_mac_seal() {
-    const Property = require('postman-collection').Property;
-    const string_to_process = Property.replaceSubstitutions(pm.request.body.raw, pm.variables.toObject());
-    return CryptoJS.HmacSHA1(string_to_process, CryptoJS.enc.Hex.parse(pm.environment.get('MAC_KEY').replace("P", '9'))).toString().toUpperCase();
-}
-const moment = require('moment');
-const uuid = require('uuid');
-const reference = uuid.v4();
-const date = moment().format('YYYY-MM-DDTHH:mm:ss');
-pm.environment.set("REF", reference);
-pm.environment.set("DATE", date);
-const amount = pm.environment.get("AMOUNT");
-let amountValue = amount.substring(0,amount.length - 3);
-let amountExponent = amountValue.indexOf(".");
-amountExponent = amountValue.length - 1 - amountExponent;
-const amountCurrency = amount.slice(-3);
-pm.environment.set("AMOUNT_VALUE", amountValue.replace(".",""));
-pm.environment.set("AMOUNT_CURRENCY", amountCurrency);
-pm.environment.set("AMOUNT_EXPONENT", amountExponent);
-pm.environment.set("MAC", compute_mac_seal());
+  const MAC = createHmac(
+    'sha1',
+    Buffer.from(macKey, 'hex')
+  )
+    .update(body, 'utf8')
+    .digest('hex')
+    .toUpperCase();
+
+  console.log('Reference:', REF);
+  console.log('Date:', DATE);
+  console.log('Amount:', AMOUNT_VALUE, AMOUNT_CURRENCY, AMOUNT_EXPONENT);
+  console.log('MAC:', MAC);
+
+  // 6. Création de la session
+  const response = await request.post(
+    process.env.SESSION_URL!,
+    {
+      headers: {
+        'Content-Type': 'application/json',
+        'MAC': MAC
+      },
+      data: body
+    }
+  );
+
+  expect(response.ok()).toBeTruthy();
+
+  const result = await response.json();
+
+  console.log('Session créée:', result);
+
+  // 7. Ouverture de la page de paiement
+  // Adapter le nom du champ à la réponse réelle de ton API.
+  await page.goto(result.url);
+});
