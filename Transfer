@@ -1,39 +1,60 @@
-import { test, expect } from '@playwright/test';
-
-test('Créer une session de paiement', async ({ request, page }) => {
-
-  const response = await request.post(
-    'https://ton-api/payment-session',
-    {
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      data: {
-        amount: 1000,
-        currency: 'EUR',
-        orderId: 'ORDER-123',
-        description: 'Test paiement',
-        returnUrl: 'https://example.com/return',
-        cancelUrl: 'https://example.com/cancel',
-        locale: 'fr',
-        paymentMethods: ['CARD']
-      }
+voilà le body:
+{
+    "merchant_configuration" : {
+        "point_of_sale" : "{{POS}}",
+        "version" : "{{VERSION}}",
+        "language" : "{{LANGUAGE}}",
+        "configuration" : "{{PAYMENTSETTINGS}}",
+        "ergonomy_settings": {
+            "redirection_url_for_successful_payment": "https://bad4-toolbox.cm-cic.fr/BoutiqueTest/ok.php",
+            "redirection_url_for_failed_payment": "https://bad4-toolbox.cm-cic.fr/BoutiqueTest/ko.php",
+            "redirection_url_for_pending_payment": "https://bad4-toolbox.cm-cic.fr/BoutiqueTest/pending.php",
+            "redirection_url_for_cancel_payment": "https://bad4-toolbox.cm-cic.fr/BoutiqueTest/meh.php",
+            "integration_type": "payment_page"
+        }
+    },
+    "order" : {
+        "date" : "{{DATE}}",
+        "comment": "texte",
+        "customer" : {
+            "mail":"eidpemcomm@e-i.com",
+            "ip_address" : "10.98.135.1"
+         },
+        "billing": {
+            "address_line1": "25 rue La Fayette",
+            "city": "Paris",
+            "postal_code": "75010",
+            "country": "FR",
+            "mobile_phone" : "+33-688735127"
+        },
+        "reference": "{{REF}}",
+        "amount" : {
+            "value" : {{AMOUNT_VALUE}},
+            "currency" : "{{AMOUNT_CURRENCY}}",
+            "exponent" : {{AMOUNT_EXPONENT}}
+        }
     }
-  );
+}
 
-  // Vérifier la réponse
-  expect(response.ok()).toBeTruthy();
 
-  // Récupérer les données de la session
-  const result = await response.json();
-
-  console.log('Session créée :', result);
-
-  // Récupérer l'URL de paiement
-  const paymentUrl = result.url;
-
-  expect(paymentUrl).toBeTruthy();
-
-  // Ouvrir la page de paiement
-  await page.goto(paymentUrl);
-});
+voila la fonction de calcul du mac (dans scripts): 
+function compute_mac_seal() {
+    const Property = require('postman-collection').Property;
+    const string_to_process = Property.replaceSubstitutions(pm.request.body.raw, pm.variables.toObject());
+    return CryptoJS.HmacSHA1(string_to_process, CryptoJS.enc.Hex.parse(pm.environment.get('MAC_KEY').replace("P", '9'))).toString().toUpperCase();
+}
+const moment = require('moment');
+const uuid = require('uuid');
+const reference = uuid.v4();
+const date = moment().format('YYYY-MM-DDTHH:mm:ss');
+pm.environment.set("REF", reference);
+pm.environment.set("DATE", date);
+const amount = pm.environment.get("AMOUNT");
+let amountValue = amount.substring(0,amount.length - 3);
+let amountExponent = amountValue.indexOf(".");
+amountExponent = amountValue.length - 1 - amountExponent;
+const amountCurrency = amount.slice(-3);
+pm.environment.set("AMOUNT_VALUE", amountValue.replace(".",""));
+pm.environment.set("AMOUNT_CURRENCY", amountCurrency);
+pm.environment.set("AMOUNT_EXPONENT", amountExponent);
+pm.environment.set("MAC", compute_mac_seal());
