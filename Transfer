@@ -1,17 +1,26 @@
-export function generateApiMac(body: string, macKey: string): string {
+import { createHmac } from 'node:crypto';
+
+function generateMac(data: string, macKey: string): string {
   const keyBytes = Buffer.from(macKey.replace('P', '9'), 'hex');
-  return createHmac('sha1', new Uint8Array(keyBytes))
-    .update(body, 'utf8')
+
+  return createHmac('sha1', keyBytes)
+    .update(data, 'utf8')
     .digest('hex')
     .toUpperCase();
 }
 
-export function generateFormMac(formData: Record<string, string>, macKey: string): string {
-  const keys = Object.keys(formData).sort();
-  const stringToHash = keys.map((key) => `${key}=${formData[key]}`).join('*');
-  const keyBytes = Buffer.from(macKey.replace('P', '9'), 'hex');
+export function generateApiMac(body: string, macKey: string): string {
+  return generateMac(body, macKey);
+}
 
-  return createHmac('sha1', new Uint8Array(keyBytes))
-    .update(stringToHash, 'utf8')
-    .digest('hex')
-    .toUpperCase();
+export function generateFormMac(
+  formData: Record<string, string>,
+  macKey: string,
+): string {
+  const stringToHash = Object.keys(formData)
+    .sort()
+    .map((key) => `${key}=${formData[key]}`)
+    .join('*');
+
+  return generateMac(stringToHash, macKey);
+}
