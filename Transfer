@@ -1,179 +1,71 @@
-j'ai ce fichier de creation de session via postman API:
-import { expect, test } from '@playwright/test';
 import { createHmac, randomUUID } from 'node:crypto';
 
-test('Créer une session de paiement', async ({ request, page }) => {
-  // 1. Récupération des variables d'environnement
-  const SESSION_URL = 'https://dev-payment-api.e-i.com//test/payment-session-api/payment-session';
-  const POS = 'FCOCARD';
-  const VERSION = '3.0';
-  const LANGUAGE = 'FR';
-  const PAYMENTSETTINGS = 'FCOSITE';
-  const MAC_KEY = 'XXXX';
-  const AMOUNT = '20.00EUR';
+export function generateReference(): string {
+  return randomUUID();
+}
 
-  // 2. Génération de la référence et de la date
-  const REF = randomUUID();
-
+export function generateApiDate(): string {
   const now = new Date();
+
   const pad = (value: number) => String(value).padStart(2, '0');
 
-  const DATE =
+  return (
     `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}` +
-    `T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+    `T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`
+  );
+}
 
-  // 3. Calcul du montant (même logique que Postman)
-  const amountValue = AMOUNT.substring(0, AMOUNT.length - 3);
-  const amountExponent = amountValue.length - 1 - amountValue.indexOf('.');
-  const amountCurrency = AMOUNT.slice(-3);
-
-  const AMOUNT_VALUE = amountValue.replace('.', '');
-  const AMOUNT_CURRENCY = amountCurrency;
-  const AMOUNT_EXPONENT = amountExponent;
-
-  // 4. Construction du body
-  const body = `{
-    "merchant_configuration": {
-        "point_of_sale": "${POS}",
-        "version": "${VERSION}",
-        "language": "${LANGUAGE}",
-        "configuration": "${PAYMENTSETTINGS}",
-        "ergonomy_settings": {
-            "redirection_url_for_successful_payment": "https://bad4-toolbox.cm-cic.fr/BoutiqueTest/ok.php",
-            "redirection_url_for_failed_payment": "https://bad4-toolbox.cm-cic.fr/BoutiqueTest/ko.php",
-            "redirection_url_for_pending_payment": "https://bad4-toolbox.cm-cic.fr/BoutiqueTest/pending.php",
-            "redirection_url_for_cancel_payment": "https://bad4-toolbox.cm-cic.fr/BoutiqueTest/meh.php",
-            "integration_type": "payment_page"
-        }
-    },
-    "order": {
-        "date": "${DATE}",
-        "comment": "texte",
-        "customer": {
-            "mail": "eidpemcomm@e-i.com",
-            "ip_address": "10.98.135.1"
-        },
-        "billing": {
-            "address_line1": "25 rue La Fayette",
-            "city": "Paris",
-            "postal_code": "75010",
-            "country": "FR",
-            "mobile_phone": "+33-688735127"
-        },
-        "reference": "${REF}",
-        "amount": {
-            "value": ${AMOUNT_VALUE},
-            "currency": "${AMOUNT_CURRENCY}",
-            "exponent": ${AMOUNT_EXPONENT}
-        }
-    }
-}`;
-
-  // 5. Calcul du MAC
-  const macKey = MAC_KEY.replace('P', '9');
-
-  const keyBytes = Uint8Array.from(macKey.match(/.{1,2}/g)!.map((byte) => parseInt(byte, 16)));
-
-  const MAC = createHmac('sha1', keyBytes).update(body, 'utf8').digest('hex').toUpperCase();
-
-  // 6. Création de la session
-  const response = await request.post(SESSION_URL, {
-    headers: {
-      'Content-Type': 'application/json',
-      'MAC': MAC,
-    },
-    data: body,
-  });
-
-  expect(response.ok()).toBeTruthy();
-
-  const result = await response.json();
-
-  console.log('Session créée:', result);
-
-  // 7. Ouverture de la page de paiement
-  await page.goto(result.next_step.url);
-});
-
-et j'ai cee fichier de creation de session via postman formulaire :
-import { expect, test } from '@playwright/test';
-import { createHmac } from 'crypto';
-import { v4 as uuidv4 } from 'uuid';
-
-test('Créer et ouvrir une session de paiement', async ({ request, page }) => {
-  // Récupération des variables d'environnement
-  const urlApi = 'https://dev-p.monetico-services.com/test';
-  const MAC = 'XXXX';
-
-  // Génération de la référence et de la date
-  const reference = uuidv4();
+export function generateFormDate(): string {
   const now = new Date();
 
-  const date =
-    `${String(now.getDate()).padStart(2, '0')}/` +
-    `${String(now.getMonth() + 1).padStart(2, '0')}/` +
-    `${now.getFullYear()}:` +
-    `${String(now.getHours()).padStart(2, '0')}:` +
-    `${String(now.getMinutes()).padStart(2, '0')}:` +
-    `${String(now.getSeconds()).padStart(2, '0')}`;
+  const pad = (value: number) => String(value).padStart(2, '0');
 
-  const formData: Record<string, string> = {
-    TPE: 'FCOCARD',
-    societe: 'FCOSITE',
-    lgue: 'FR',
-    reference: reference,
-    montant: '20.00EUR',
-    mail: 'fatima.koubar@externe.e-i.com',
-    version: '3.0',
-    date: date,
-    contexte_commande:
-      'ewogICAiYmlsbGluZyI6ewogICAgICAiYWRkcmVzc0xpbmUxIjoiMjUgcnVlIExhIEZheWV0dGUiLAogICAgICAiY2l0eSI6IlBhcmlzIiwKICAgICAgInBvc3RhbENvZGUiOiI3NTAxMCIsCiAgICAgICJjb3VudHJ5IjoiRlIiCiAgIH0KfQ==',
+  return (
+    `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}:` +
+    `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`
+  );
+}
+
+export function calculateAmount(amount: string) {
+  const amountValue = amount.substring(0, amount.length - 3);
+
+  return {
+    value: amountValue.replace('.', ''),
+    currency: amount.slice(-3),
+    exponent: amountValue.length - 1 - amountValue.indexOf('.'),
   };
+}
 
-  // Construction de la chaîne à hasher
-  const keys = Object.keys(formData).sort();
-  const stringToHash = keys.map((key) => `${key}=${formData[key]}`).join('*');
+function getMacKeyBytes(macKey: string): Buffer {
+  const normalizedKey = macKey.replace('P', '9');
 
-  // Calcul du MAC
-  const keyBytes = Buffer.from(MAC.replace('P', '9'), 'hex');
+  if (!/^(?:[0-9a-fA-F]{2})+$/.test(normalizedKey)) {
+    throw new Error('La clé MAC doit être une chaîne hexadécimale valide.');
+  }
 
-  const mac = createHmac('sha1', new Uint8Array(keyBytes))
+  return Buffer.from(normalizedKey, 'hex');
+}
+
+// MAC pour la création de session par API
+export function generateApiMac(body: string, macKey: string): string {
+  return createHmac('sha1', getMacKeyBytes(macKey))
+    .update(body, 'utf8')
+    .digest('hex')
+    .toUpperCase();
+}
+
+// MAC pour la création de session par formulaire
+export function generateFormMac(
+  formData: Record<string, string>,
+  macKey: string,
+): string {
+  const stringToHash = Object.keys(formData)
+    .sort()
+    .map((key) => `${key}=${formData[key]}`)
+    .join('*');
+
+  return createHmac('sha1', getMacKeyBytes(macKey))
     .update(stringToHash, 'utf8')
     .digest('hex')
     .toUpperCase();
-
-  formData['MAC'] = mac;
-
-  // Envoi du formulaire en POST
-  const response = await request.post(`${urlApi}/paiement.cgi`, {
-    form: formData,
-  });
-
-  expect(response.ok(), `Erreur HTTP : ${response.status()}`).toBeTruthy();
-
-  // Récupération de la réponse HTML
-  const html = await response.text();
-
-  // Extraction de l'URL de la session
-  const sessionMatch = html.match(/payment-page\/payment-session\/([^'"]+)/);
-
-  expect(sessionMatch, 'URL de session introuvable dans la réponse HTML').not.toBeNull();
-
-  const sessionPath = sessionMatch![0];
-
-  const sessionUrl = new URL(sessionPath, `${urlApi}/`).toString();
-
-  console.log('Session URL:', sessionUrl);
-
-  // Ouverture de la page de paiement
-  await page.goto(sessionUrl);
-
-  // Vérification de l'ouverture
-  await expect(page).toHaveURL(/payment-session/);
-});
-
-
-Je veux creer des fichiers mock pour stocker toutes les variables statiques des deux fichiers de creation de session, sachant que je peux avoir un fichiers mock par TPE. 
-Comment je peux faire en sorte que quand je lance un test pour le paiement par carte par exemple, il appelle le fichier mock qui contient le FCOCARD et il lance la création de session par formulaire et par API 
-et ensuite un lance les tests correspondants. Pareil si je veux lancer les tests de applepay qui possèdent un autre TPE et des autres tests mais avec la même création de session soit par API soit par Formulaire. 
-Pareil pour d'autres moyens de paiement. donne moi un structure propore pour ces cas de tests et un code optimisé
+}
