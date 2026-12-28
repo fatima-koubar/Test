@@ -1,71 +1,17 @@
-import { createHmac, randomUUID } from 'node:crypto';
-
-export function generateReference(): string {
-  return randomUUID();
-}
-
-export function generateApiDate(): string {
-  const now = new Date();
-
-  const pad = (value: number) => String(value).padStart(2, '0');
-
-  return (
-    `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}` +
-    `T${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`
-  );
-}
-
-export function generateFormDate(): string {
-  const now = new Date();
-
-  const pad = (value: number) => String(value).padStart(2, '0');
-
-  return (
-    `${pad(now.getDate())}/${pad(now.getMonth() + 1)}/${now.getFullYear()}:` +
-    `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`
-  );
-}
-
-export function calculateAmount(amount: string) {
-  const amountValue = amount.substring(0, amount.length - 3);
-
-  return {
-    value: amountValue.replace('.', ''),
-    currency: amount.slice(-3),
-    exponent: amountValue.length - 1 - amountValue.indexOf('.'),
-  };
-}
-
-function getMacKeyBytes(macKey: string): Buffer {
-  const normalizedKey = macKey.replace('P', '9');
-
-  if (!/^(?:[0-9a-fA-F]{2})+$/.test(normalizedKey)) {
-    throw new Error('La clé MAC doit être une chaîne hexadécimale valide.');
-  }
-
-  return Buffer.from(normalizedKey, 'hex');
-}
-
-// MAC pour la création de session par API
 export function generateApiMac(body: string, macKey: string): string {
-  return createHmac('sha1', getMacKeyBytes(macKey))
+  const keyBytes = Buffer.from(macKey.replace('P', '9'), 'hex');
+  return createHmac('sha1', new Uint8Array(keyBytes))
     .update(body, 'utf8')
     .digest('hex')
     .toUpperCase();
 }
 
-// MAC pour la création de session par formulaire
-export function generateFormMac(
-  formData: Record<string, string>,
-  macKey: string,
-): string {
-  const stringToHash = Object.keys(formData)
-    .sort()
-    .map((key) => `${key}=${formData[key]}`)
-    .join('*');
+export function generateFormMac(formData: Record<string, string>, macKey: string): string {
+  const keys = Object.keys(formData).sort();
+  const stringToHash = keys.map((key) => `${key}=${formData[key]}`).join('*');
+  const keyBytes = Buffer.from(macKey.replace('P', '9'), 'hex');
 
-  return createHmac('sha1', getMacKeyBytes(macKey))
+  return createHmac('sha1', new Uint8Array(keyBytes))
     .update(stringToHash, 'utf8')
     .digest('hex')
     .toUpperCase();
-}
