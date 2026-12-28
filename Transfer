@@ -1,18 +1,90 @@
 import { expect, test } from '@playwright/test';
-import { createPaymentSession } from '../helpers/create-payment-session.helper';
-import { cardMock } from '../mocks/card.mock';
+import { createHmac } from 'node:crypto';
+import { generateApiDate, generateReference } from '../helpers/payment-data.helper';
 
-test('Vérifier le titre de la page de paiement par carte', async ({
-  request,
-  page,
-}) => {
+test('Créer une session de paiement', async ({ request, page }) => {
+  // 1. Récupération des variables d'environnement
+  const SESSION_URL = 'https://dev-payment-api.e-i.com//test/payment-session-api/payment-session';
+  const POS = 'FCOCARD';
+  const VERSION = '3.0';
+  const LANGUAGE = 'FR';
+  const PAYMENTSETTINGS = 'FCOSITE';
+  const MAC_KEY = 'CCF222DB5F620436048EE6B56E1BE662C62C4099';
+  const AMOUNT = '20.00EUR';
 
-  // 1. Création de la session avec le mock de la carte
-  const sessionUrl = await createPaymentSession(request, cardMock);
+  // 2. Génération de la référence et de la date
+  const REF = generateReference();
+  const DATE = generateApiDate();
 
-  // 2. Ouverture de la page de paiement
-  await page.goto(sessionUrl);
+  // 3. Calcul du montant (même logique que Postman)
+  const amountValue = AMOUNT.substring(0, AMOUNT.length - 3);
+  const amountExponent = amountValue.length - 1 - amountValue.indexOf('.');
+  const amountCurrency = AMOUNT.slice(-3);
 
-  // 3. Vérification du titre
-  await expect(page).toHaveTitle(/paiement par carte/i);
+  const AMOUNT_VALUE = amountValue.replace('.', '');
+  const AMOUNT_CURRENCY = amountCurrency;
+  const AMOUNT_EXPONENT = amountExponent;
+
+  // 4. Construction du body
+  const body = `{
+    "merchant_configuration": {
+        "point_of_sale": "${POS}",
+        "version": "${VERSION}",
+        "language": "${LANGUAGE}",
+        "configuration": "${PAYMENTSETTINGS}",
+        "ergonomy_settings": {
+            "redirection_url_for_successful_payment": "https://bad4-toolbox.cm-cic.fr/BoutiqueTest/ok.php",
+            "redirection_url_for_failed_payment": "https://bad4-toolbox.cm-cic.fr/BoutiqueTest/ko.php",
+            "redirection_url_for_pending_payment": "https://bad4-toolbox.cm-cic.fr/BoutiqueTest/pending.php",
+            "redirection_url_for_cancel_payment": "https://bad4-toolbox.cm-cic.fr/BoutiqueTest/meh.php",
+            "integration_type": "payment_page"
+        }
+    },
+    "order": {
+        "date": "${DATE}",
+        "comment": "texte",
+        "customer": {
+            "mail": "eidpemcomm@e-i.com",
+            "ip_address": "10.98.135.1"
+        },
+        "billing": {
+            "address_line1": "25 rue La Fayette",
+            "city": "Paris",
+            "postal_code": "75010",
+            "country": "FR",
+            "mobile_phone": "+33-688735127"
+        },
+        "reference": "${REF}",
+        "amount": {
+            "value": ${AMOUNT_VALUE},
+            "currency": "${AMOUNT_CURRENCY}",
+            "exponent": ${AMOUNT_EXPONENT}
+        }
+    }
+}`;
+
+  // 5. Calcul du MAC
+  const macKey = MAC_KEY.replace('P', '9');
+
+  const keyBytes = Uint8Array.from(macKey.match(/.{1,2}/g)!.map((byte) => parseInt(byte, 16)));
+
+  const MAC = createHmac('sha1', keyBytes).update(body, 'utf8').digest('hex').toUpperCase();
+
+  // 6. Création de la session
+  const response = await request.post(SESSION_URL, {
+    headers: {
+      'Content-Type': 'application/json',
+      'MAC': MAC,
+    },
+    data: body,
+  });
+
+  expect(response.ok()).toBeTruthy();
+
+  const result = await response.json();
+
+  console.log('Session créée:', result);
+
+  // 7. Ouverture de la page de paiement
+  await page.goto(result.next_step.url);
 });
