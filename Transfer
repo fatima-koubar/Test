@@ -1,8 +1,63 @@
-Argument of type 'Buffer' is not assignable to parameter of type 'BinaryLike | KeyObject'.
-  Type 'Buffer' is not assignable to type 'Uint8Array<ArrayBufferLike> | DataView<ArrayBufferLike> | KeyObject'.
-    Type 'Buffer' is not assignable to type 'Uint8Array<ArrayBufferLike>'.
-      The types of 'slice(...).buffer' are incompatible between these types.
-        Type 'ArrayBufferLike' is not assignable to type 'ArrayBuffer'.
-          Type 'SharedArrayBuffer' is not assignable to type 'ArrayBuffer'.
-            Types of property '[Symbol.toStringTag]' are incompatible.
-              Type '"SharedArrayBuffer"' is not assignable to type '"ArrayBuffer"'.
+const uuid = require('uuid');
+const reference = uuid.v4();
+pm.environment.set("REF", reference);
+const moment = require('moment');
+const date = moment().format('DD/MM/YYYY:HH:mm:ss');
+pm.environment.set("DATE", date);
+pm.environment.set("MAC",getMac());
+const amount = pm.environment.get("AMOUNT");
+let amountValue = amount.substring(0,amount.length - 3);
+let amountExponent = amountValue.indexOf(".");
+amountExponent = amountValue.length - 1 - amountExponent;
+const amountCurrency = amount.slice(-3);
+pm.environment.set("AMOUNT_VALUE", amountValue.replace(".",""));
+pm.environment.set("AMOUNT_CURRENCY", amountCurrency);
+pm.environment.set("AMOUNT_EXPONENT", amountExponent);
+function getMac()
+{
+    const stringToHash = getStringToHash();
+    return CryptoJS.HmacSHA1(stringToHash, CryptoJS.enc.Hex.parse(pm.environment.get('MAC_KEY').replace("P", '9'))).toString().toUpperCase();
+}
+
+function getStringToHash()
+{
+    var datas = {};
+    pm.request.body.urlencoded.each(elem => {
+        datas[elem.key] = getValue(elem.value);
+    });
+    delete datas["MAC"];
+    var keys = Object.keys(datas);
+    keys.sort();
+    let stringToHash = "";
+    for (const [i,key] of keys.entries())
+    {
+
+        stringToHash += key + "=" + datas[key]; 
+        if (i !== keys.length - 1)
+        {
+            stringToHash += "*";
+        }
+    }
+    return stringToHash;
+}
+function getValue(variable)
+{
+    return pm.environment.get(variable.replace("{{","").replace("}}",""));
+}
+
+et la reponse du post: 
+<!doctype html>
+<html lang="fr">
+
+<head></head>
+
+<body>
+    <script>
+        let url = window.location.origin + window.location.pathname;
+        url = url.replace(/(?<!:)\/+/g,'/');
+        url = url.replace('paiement.cgi','payment-page/payment-session/5ea68d8f%2D63ce%2D4a85%2Dbacf%2D1b1d06ff956f');
+        window.location.href = url; 
+    </script>
+</body>
+
+</html>
