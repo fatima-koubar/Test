@@ -1,24 +1,7 @@
-import { LanguageKey } from '../../lib/domain';
-import EN from './en.json';
-import FR from './fr.json';
-import JA from './ja.json';
-import ES from './es.json';
-import DE from './de.json';
-import NL from './nl.json';
-import IT from './it.json';
-import PL from './pl.json';
-import PT from './pt.json';
-import SV from './sv.json';
+const translations = TRANSLATIONS[paymentMock.language];
 
-export const TRANSLATIONS: Record<LanguageKey, any> = {
-  EN,
-  FR,
-  JA,
-  ES,
-  DE,
-  NL,
-  IT,
-  PL,
-  PT,
-  SV
-};
+const payerButtonName = `${translations.PAYER} ${paymentMock.amount.replace('.', ',')}`;
+
+await expect(
+  page.getByRole('button', { name: payerButtonName })
+).toBeVisible();
