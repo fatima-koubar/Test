@@ -1,11 +1,24 @@
-Bonjour,
+import { LanguageKey } from '../../lib/domain';
+import EN from './en.json';
+import FR from './fr.json';
+import JA from './ja.json';
+import ES from './es.json';
+import DE from './de.json';
+import NL from './nl.json';
+import IT from './it.json';
+import PL from './pl.json';
+import PT from './pt.json';
+import SV from './sv.json';
 
-Je vous confirme que les cartes à supprimer sont bien celles dont l’action est indiquée en rouge dans le tableau que vous nous avez transmis. Par conséquent, toutes les cartes dont l’action est « À conserver » ou « À ajouter » ne sont pas concernées par la suppression.
-
-Les quatre derniers chiffres du Token figurant dans le tableau du mail envoyé par Géraldine correspondent bien aux cartes Visa.
-
-Malheureusement, il ne nous est pas possible de connaître le PAN de ces cartes. C’est pourquoi Géraldine vous a transmis les informations TokenBinRange et TokenLastFour dans son précédent mail.
-
-Nous restons à votre disposition pour toute information complémentaire.
-
-Bonne journée,
+export const TRANSLATIONS: Record<LanguageKey, any> = {
+  EN,
+  FR,
+  JA,
+  ES,
+  DE,
+  NL,
+  IT,
+  PL,
+  PT,
+  SV
+};
